@@ -48,8 +48,20 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # ubuntu-latest runners already ship a full Android SDK at $ANDROID_HOME
+      # (platform-tools, several platforms, cmdline-tools). We used to install
+      # it via android-actions/setup-android@v3, but that action asks
+      # sdkmanager for the legacy "tools" package, which Google removed from
+      # the SDK repository - sdkmanager exits 1 with "Failed to find package
+      # 'tools'" and the whole job fails before Gradle even runs. Dropping
+      # that action and just accepting the licenses lets AGP/Gradle
+      # auto-download the exact (modern) platform + build-tools packages it
+      # actually needs during the build step below.
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name "sdkmanager" | sort -r | head -n 1)
+          echo "Using sdkmanager at: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
